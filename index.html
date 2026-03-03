@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHIS - Shift Handover Intelligence System (v1.1)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: #f3f4f6; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .action-btn { transition: all 0.15s ease; }
+        .action-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+        .action-btn:active { transform: translateY(0); }
+        .lostmins-btn { background: #f3f4f6; border-color: #d1d5db; color: #4b5563; }
+        .lostmins-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+        .lostmins-btn.selected { background: #fee2e2; border-color: #f87171; color: #b91c1c; font-weight: 700; }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+
+        <!-- Header -->
+        <header class="bg-white p-5 rounded-lg shadow-sm border border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+
+                <!-- Left: Title -->
+                <div class="flex-1 min-w-0">
+                    <h1 class="text-2xl font-bold text-gray-800">SHIS Dashboard <span class="text-sm font-normal text-blue-600 bg-blue-50 px-2 py-1 rounded ml-2">MVP v1.1</span></h1>
+                    <p class="text-sm text-gray-500 mt-1">Line 1 • <span id="shiftLabel">Loading...</span> • Supervisor: Stephanee S_____</p>
+                </div>
+
+                <!-- Center: Live Clock & Shift Countdown -->
+                <div class="flex flex-col items-center bg-gray-50 border border-gray-200 rounded-lg px-6 py-3 text-center flex-shrink-0">
+                    <div class="text-2xl font-mono font-bold text-gray-800 tracking-widest" id="clockDisplay">--:--:--</div>
+                    <div class="text-xs font-semibold text-blue-600 mt-0.5" id="shiftNameDisplay">Detecting shift...</div>
+                    <div class="flex items-center mt-1 space-x-1.5">
+                        <span class="text-xs text-gray-400">Shift ends in</span>
+                        <span class="text-xs font-mono font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded border border-orange-200" id="countdownDisplay">--:--:--</span>
+                    </div>
+                </div>
+
+                <!-- Right: Profile + Button -->
+                <div class="flex items-center space-x-4 flex-shrink-0">
+                    <!-- User profile -->
+                    <div class="flex items-center space-x-3 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                        <img src="user.jpg" alt="Profile" class="w-9 h-9 rounded-full object-cover shadow-sm flex-shrink-0">
+                        <div>
+                            <div class="text-sm font-semibold text-gray-800 whitespace-nowrap">Aziz AlYaseen</div>
+                            <div class="text-xs text-gray-400">Operator · Line 1</div>
+                        </div>
+                    </div>
+                    <!-- Generate Report Button -->
+                    <button onclick="generateReport()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded shadow transition-colors flex items-center whitespace-nowrap">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        Generate Handover Report
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- OEE Section -->
+        <section class="bg-white p-5 rounded-lg shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Shift Performance (OEE)</h2>
+                <span class="text-xs text-gray-400">Last refreshed: <span id="lastUpdated" class="font-mono">--:--:--</span></span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="p-4 rounded border border-gray-100 bg-gray-50 flex flex-col">
+                    <span class="text-sm text-gray-500 mb-1">Overall OEE</span>
+                    <span class="text-3xl font-bold text-gray-800">78.5<span class="text-lg text-gray-500">%</span></span>
+                </div>
+                <div class="p-4 rounded border border-gray-100 flex flex-col">
+                    <span class="text-sm text-gray-500 mb-1">Availability</span>
+                    <span class="text-2xl font-bold text-green-600">85.0%</span>
+                </div>
+                <div class="p-4 rounded border border-gray-100 flex flex-col">
+                    <span class="text-sm text-gray-500 mb-1">Performance</span>
+                    <span class="text-2xl font-bold text-blue-600">95.1%</span>
+                </div>
+                <div class="p-4 rounded border border-gray-100 flex flex-col">
+                    <span class="text-sm text-gray-500 mb-1">Quality (FPY)</span>
+                    <span class="text-2xl font-bold text-indigo-600">97.3%</span>
+                </div>
+                <!-- Daily Goal tile -->
+                <div class="p-4 rounded border border-yellow-200 bg-yellow-50 flex flex-col">
+                    <span class="text-sm text-yellow-700 mb-1 font-medium">Daily Goal</span>
+                    <span class="text-2xl font-bold text-yellow-700" id="dailyGoalDisplay">21.5%</span>
+                    <div class="mt-2 h-1.5 bg-yellow-200 rounded-full overflow-hidden">
+                        <div id="goalProgress" class="h-full bg-yellow-500 rounded-full transition-all duration-500" style="width: 50%"></div>
+                    </div>
+                    <span class="text-xs mt-1 font-medium" id="goalStatus"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main: Timeline + Note Form -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <div class="lg:col-span-2 space-y-6">
+                <section class="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex flex-col h-[600px]">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-gray-800">Event Timeline & Notes</h2>
+                        <div class="flex items-center space-x-2">
+                            <label class="text-sm text-gray-500">Filter:</label>
+                            <select id="timelineFilter" onchange="renderTimeline()" class="border border-gray-300 rounded-md p-1.5 bg-gray-50 text-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="ALL">All Equipment</option>
+                                <option value="EQ-PAK-07">EQ-PAK-07 (Packaging Machine)</option>
+                                <option value="EQ-FIL-02">EQ-FIL-02 (Filling Machine)</option>
+                                <option value="EQ-MIX-01">EQ-MIX-01 (Mixer)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="timeline" class="space-y-3 overflow-y-auto flex-1 pr-2 pb-4"></div>
+                </section>
+            </div>
+
+            <div class="space-y-6">
+                <section class="bg-white p-5 rounded-lg shadow-sm border border-gray-200 sticky top-6">
+                    <h2 class="text-lg font-semibold mb-4 text-gray-800 border-b pb-2">Manual Note (Root Cause Capture)</h2>
+                    <form id="noteForm" onsubmit="addNote(event)" class="space-y-4">
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Equipment</label>
+                            <select id="equipSelect" class="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-gray-50 text-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="EQ-PAK-07">EQ-PAK-07 (Packaging Machine)</option>
+                                <option value="EQ-FIL-02">EQ-FIL-02 (Filling Machine)</option>
+                                <option value="EQ-MIX-01">EQ-MIX-01 (Mixer)</option>
+                            </select>
+                        </div>
+
+                        <!-- Reported By (auto-filled from logged-in user) -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Reported by</label>
+                            <div class="mt-1 flex items-center space-x-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md">
+                                <img src="user.jpg" alt="Profile" class="w-6 h-6 rounded-full object-cover flex-shrink-0">
+                                <span class="text-sm text-gray-700 font-medium">Aziz AlYaseen</span>
+                                <span class="text-xs text-gray-400">· Operator</span>
+                            </div>
+                        </div>
+
+                        <!-- Quick Action Buttons -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Quick Actions</label>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="insertAction('💧 Liquid/water dropped on equipment.')" class="action-btn text-xs px-2.5 py-1.5 bg-blue-50 border border-blue-200 text-blue-700 rounded-full font-medium hover:bg-blue-100">💧 Liquid Spill</button>
+                                <button type="button" onclick="insertAction('🔧 Jam cleared and guide rails realigned.')" class="action-btn text-xs px-2.5 py-1.5 bg-orange-50 border border-orange-200 text-orange-700 rounded-full font-medium hover:bg-orange-100">🔧 Jam Cleared</button>
+                                <button type="button" onclick="insertAction('⚡ Unexpected power interruption detected.')" class="action-btn text-xs px-2.5 py-1.5 bg-yellow-50 border border-yellow-200 text-yellow-700 rounded-full font-medium hover:bg-yellow-100">⚡ Power Issue</button>
+                                <button type="button" onclick="insertAction('🔴 Emergency stop activated. Investigating root cause.')" class="action-btn text-xs px-2.5 py-1.5 bg-red-50 border border-red-200 text-red-700 rounded-full font-medium hover:bg-red-100">🔴 E-Stop</button>
+                                <button type="button" onclick="insertAction('📋 Changeover started. Product/batch switch in progress.')" class="action-btn text-xs px-2.5 py-1.5 bg-purple-50 border border-purple-200 text-purple-700 rounded-full font-medium hover:bg-purple-100">📋 Changeover</button>
+                                <button type="button" onclick="insertAction('✅ Issue resolved. Equipment returned to normal operation.')" class="action-btn text-xs px-2.5 py-1.5 bg-green-50 border border-green-200 text-green-700 rounded-full font-medium hover:bg-green-100">✅ Resolved</button>
+                                <button type="button" onclick="insertAction('🔩 Mechanical fault detected. Maintenance notified.')" class="action-btn text-xs px-2.5 py-1.5 bg-gray-100 border border-gray-300 text-gray-700 rounded-full font-medium hover:bg-gray-200">🔩 Mech Fault</button>
+                                <button type="button" onclick="insertAction('📉 Speed loss observed. Investigating constraint.')" class="action-btn text-xs px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-full font-medium hover:bg-indigo-100">📉 Speed Loss</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Work / Action Details</label>
+                            <textarea id="noteText" required rows="3" class="mt-1 block w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Enter detailed action notes..."></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Category</label>
+                                <select id="tagSelect" class="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-gray-50 text-sm">
+                                    <option value="maintenance">Maintenance</option>
+                                    <option value="quality">Quality Issue</option>
+                                    <option value="minor_stop">Minor Stop</option>
+                                    <option value="safety">Safety Issue</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Severity</label>
+                                <select id="severitySelect" class="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-gray-50 text-sm">
+                                    <option value="Low">Low</option>
+                                    <option value="Medium" selected>Medium</option>
+                                    <option value="High">High</option>
+                                    <option value="Critical">Critical</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Estimated Lost Time (Impact - Minutes)</label>
+                            <input type="hidden" id="lostMins" value="0">
+                            <div class="mt-1 flex flex-wrap gap-2">
+                                <button type="button" onclick="setLostMins(0)"  id="lostBtn0"  class="lostmins-btn selected text-xs px-3 py-1.5 rounded-full border font-medium transition-colors">None</button>
+                                <button type="button" onclick="setLostMins(2)"  id="lostBtn2"  class="lostmins-btn text-xs px-3 py-1.5 rounded-full border font-medium transition-colors">2 min</button>
+                                <button type="button" onclick="setLostMins(5)"  id="lostBtn5"  class="lostmins-btn text-xs px-3 py-1.5 rounded-full border font-medium transition-colors">5 min</button>
+                                <button type="button" onclick="setLostMins(10)" id="lostBtn10" class="lostmins-btn text-xs px-3 py-1.5 rounded-full border font-medium transition-colors">10 min</button>
+                                <button type="button" onclick="setLostMins(15)" id="lostBtn15" class="lostmins-btn text-xs px-3 py-1.5 rounded-full border font-medium transition-colors">15 min</button>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2.5 px-4 rounded shadow transition-colors flex justify-center items-center">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                Add Note & Sync to Timeline
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+
+        </div>
+
+        <!-- Report Modal -->
+        <div id="reportModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-8 fade-in relative">
+
+                <div class="absolute top-6 right-6 flex space-x-2">
+                    <button onclick="window.print()" class="text-gray-500 hover:text-blue-600" title="Print/Save PDF">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    </button>
+                    <button onclick="closeReport()" class="text-gray-500 hover:text-gray-800" title="Close">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div id="reportContent" class="space-y-4 text-sm text-gray-800 mt-2"></div>
+
+                <div class="mt-10 flex justify-end space-x-3 border-t pt-6 print:hidden">
+                    <button onclick="closeReport()" class="px-5 py-2.5 border border-gray-300 rounded text-gray-700 hover:bg-gray-50 font-medium">Cancel</button>
+                    <button onclick="signOff()" class="px-5 py-2.5 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium shadow">Sign-Off</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Current logged-in user
+        const CURRENT_USER = { name: "Aziz AlYaseen", role: "Operator", initials: "SS" };
+
+        // Daily goal: starts at 50%, +0.3~1.2% randomly every 5 seconds
+        let dailyGoal = 21.3;
+        const OEE_ACTUAL = 78.5;
+
+        // Enhanced initial mock data (Telemetry + Past Notes)
+        let events = [
+            { time: "06:10", equip: "EQ-MIX-01", author: "System",            text: "[System] Shift Started - Normal Operation",          type: "info",  severity: "Low",      lostMins: 0,  tag: "setup"      },
+            { time: "08:15", equip: "EQ-FIL-02", author: "Auto-SCADA",         text: "[Machine Alarm] Pressure Drop Detected",              type: "alarm", severity: "High",     lostMins: 8,  tag: "automation" },
+            { time: "09:30", equip: "EQ-PAK-07", author: "Auto-SCADA",         text: "[Machine Alarm] Feeder Jam (Code: ERR-902)",           type: "alarm", severity: "Critical", lostMins: 15, tag: "minor_stop" },
+            { time: "09:45", equip: "EQ-PAK-07", author: "Aziz AlYaseen", text: "[Operator Note] Jam cleared. Guide rails realigned and recalibrated.", type: "note", severity: "Medium", lostMins: 0, tag: "maintenance" }
+        ];
+
+        // --- Shift & Clock ---
+        function getShiftInfo() {
+            const now = new Date();
+            const h = now.getHours();
+            let shiftName;
+            let end = new Date(now);
+
+            if (h >= 8 && h < 16) {
+                shiftName = "Day Shift (08:00–16:00)";
+                end.setHours(16, 0, 0, 0);
+            } else if (h >= 16) {
+                shiftName = "Evening Shift (16:00–00:00)";
+                end = new Date(now);
+                end.setDate(end.getDate() + 1);
+                end.setHours(0, 0, 0, 0);
+            } else {
+                shiftName = "Night Shift (00:00–08:00)";
+                end.setHours(8, 0, 0, 0);
+            }
+
+            const diffMs = end - now;
+            const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+            const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+            const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+            const ss = String(diffSec % 60).padStart(2, '0');
+            return { shiftName, countdown: `${hh}:${mm}:${ss}` };
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeStr =
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+
+            document.getElementById('clockDisplay').textContent = timeStr;
+
+            const { shiftName, countdown } = getShiftInfo();
+            document.getElementById('shiftNameDisplay').textContent = shiftName;
+            document.getElementById('countdownDisplay').textContent = countdown;
+            document.getElementById('shiftLabel').textContent = shiftName;
+        }
+
+        // --- Daily Goal ---
+        function renderGoal() {
+            document.getElementById('dailyGoalDisplay').textContent = dailyGoal.toFixed(1) + '%';
+            document.getElementById('goalProgress').style.width = Math.min(dailyGoal, 100) + '%';
+            const statusEl = document.getElementById('goalStatus');
+            if (OEE_ACTUAL >= dailyGoal) {
+                statusEl.textContent = '✓ On target';
+                statusEl.className = 'text-xs text-green-600 mt-1 font-medium';
+            } else {
+                const gap = (dailyGoal - OEE_ACTUAL).toFixed(1);
+                statusEl.textContent = `↓ ${gap}% below target`;
+                statusEl.className = 'text-xs text-red-500 mt-1';
+            }
+        }
+
+        function updateLastRefreshed() {
+            const now = new Date();
+            document.getElementById('lastUpdated').textContent =
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+        }
+
+        // --- Lost time selector ---
+        function setLostMins(val) {
+            document.getElementById('lostMins').value = val;
+            document.querySelectorAll('.lostmins-btn').forEach(btn => btn.classList.remove('selected'));
+            document.getElementById('lostBtn' + val).classList.add('selected');
+        }
+
+        // --- Quick Action buttons ---
+        function insertAction(text) {
+            const textarea = document.getElementById('noteText');
+            textarea.value = textarea.value ? textarea.value + '\n' + text : text;
+            textarea.focus();
+        }
+
+        // --- Card HTML builder (shared by renderTimeline and prependEventCard) ---
+        function buildCardHTML(ev) {
+            const isAlarm = ev.type === 'alarm';
+            const isInfo  = ev.type === 'info';
+
+            // Handle card background color
+            let bgClass = 'bg-white border-gray-200';
+            if (isAlarm) bgClass = 'bg-red-50 border-red-200';
+            else if (isInfo) bgClass = 'bg-gray-50 border-gray-200';
+
+            // Handle severity badge
+            let sevColor = 'bg-gray-100 text-gray-600';
+            if (ev.severity === 'Critical') sevColor = 'bg-red-600 text-white';
+            if (ev.severity === 'High')     sevColor = 'bg-orange-500 text-white';
+            if (ev.severity === 'Medium')   sevColor = 'bg-yellow-400 text-yellow-900';
+
+            return `
+                <div class="flex flex-col p-4 rounded border ${bgClass} shadow-sm fade-in relative">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center space-x-2 flex-wrap gap-y-1">
+                            <span class="text-xs font-bold bg-gray-800 text-white px-2 py-1 rounded uppercase tracking-wide">${ev.equip}</span>
+                            <span class="text-xs font-medium px-2 py-1 rounded ${sevColor}">${ev.severity}</span>
+                            ${ev.lostMins > 0 ? `<span class="text-xs font-medium text-red-600 bg-red-100 px-2 py-1 rounded border border-red-200">-${ev.lostMins} min</span>` : ''}
+                        </div>
+                        <span class="text-sm font-semibold text-gray-500 flex-shrink-0 ml-2">${ev.time}</span>
+                    </div>
+                    <p class="text-sm text-gray-800">${ev.text}</p>
+                    <div class="mt-2 flex items-center justify-between">
+                        ${ev.tag ? `<div class="text-xs text-gray-500 uppercase tracking-wider">Tag: #${ev.tag}</div>` : '<div></div>'}
+                        <div class="text-xs text-gray-400 flex items-center space-x-1">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                            <span>${ev.author || 'Unknown'}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Prepend a single new card without rebuilding the whole list ---
+        function prependEventCard(ev) {
+            const container = document.getElementById('timeline');
+            const filterValue = document.getElementById('timelineFilter').value;
+
+            // Remove "no events" placeholder if present
+            const placeholder = container.querySelector('p');
+            if (placeholder) placeholder.remove();
+
+            // Respect active filter — skip if event doesn't match
+            if (filterValue !== 'ALL' && ev.equip !== filterValue) return;
+
+            container.insertAdjacentHTML('afterbegin', buildCardHTML(ev));
+        }
+
+        // --- Timeline full rebuild (used for initial render and filter changes) ---
+        function renderTimeline() {
+            const container = document.getElementById('timeline');
+            const filterValue = document.getElementById('timelineFilter').value;
+            container.innerHTML = '';
+
+            // Sort by time and apply filter
+            const filteredEvents = events
+                .filter(ev => filterValue === 'ALL' || ev.equip === filterValue)
+                .sort((a, b) => b.time.localeCompare(a.time)); // Sort by most recent (latest event at the top)
+
+            if (filteredEvents.length === 0) {
+                container.innerHTML = `<p class="text-sm text-gray-500 text-center py-8">No events found for this equipment.</p>`;
+                return;
+            }
+
+            filteredEvents.forEach(ev => {
+                container.insertAdjacentHTML('beforeend', buildCardHTML(ev));
+            });
+        }
+
+        // Manual note add function
+        function addNote(e) {
+            e.preventDefault();
+            const equip    = document.getElementById('equipSelect').value;
+            const text     = document.getElementById('noteText').value;
+            const tag      = document.getElementById('tagSelect').value;
+            const severity = document.getElementById('severitySelect').value;
+            const lostMins = parseInt(document.getElementById('lostMins').value, 10) || 0;
+
+            const now = new Date();
+            const timeString = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+            events.push({
+                time: timeString,
+                equip: equip,
+                author: CURRENT_USER.name,
+                text: "[Operator Note] " + text,
+                tag: tag,
+                type: "note",
+                severity: severity,
+                lostMins: lostMins
+            });
+
+            // Reset form
+            document.getElementById('noteText').value = '';
+            setLostMins(0);
+            document.getElementById('severitySelect').value = 'Medium';
+
+            const prevFilter = document.getElementById('timelineFilter').value;
+            document.getElementById('timelineFilter').value = 'ALL';
+
+            if (prevFilter !== 'ALL') {
+                // Filter changed — full rebuild to show all events correctly
+                renderTimeline();
+            } else {
+                // Already on ALL — just prepend the new card instantly, no rebuild
+                prependEventCard(events[events.length - 1]);
+            }
+        }
+
+        // Dynamic report generation function (PRD: Markdown template-based implementation)
+        function generateReport() {
+            const content  = document.getElementById('reportContent');
+            const now      = new Date().toLocaleString('en-US', { hour12: false });
+            const reportId = `SHIS-${new Date().getTime().toString().slice(-6)}`;
+
+            // Dynamic calculation: event-based timeline and total lost time computation
+            let timelineHtml = '<ul class="list-none space-y-3">';
+            let topIssues    = [];
+            let totalLostMins = 0;
+
+            // Sort chronologically (oldest first) for report
+            const chronoEvents = [...events].sort((a, b) => a.time.localeCompare(b.time));
+
+            chronoEvents.forEach(ev => {
+                const icon = ev.type === 'alarm' ? '🚨' : (ev.type === 'note' ? '📝' : 'ℹ️');
+                timelineHtml += `
+                    <li class="flex items-start border-b border-gray-100 pb-2">
+                        <span class="w-16 font-mono text-gray-500 flex-shrink-0">${ev.time}</span>
+                        <span class="w-28 font-semibold text-gray-700 flex-shrink-0">${ev.equip}</span>
+                        <span class="flex-1">${icon} ${ev.text}</span>
+                        <span class="text-xs text-gray-400 flex-shrink-0 ml-2 italic">${ev.author || ''}</span>
+                        ${ev.lostMins > 0 ? `<span class="text-red-500 text-sm font-semibold flex-shrink-0 ml-2">(${ev.lostMins}m)</span>` : ''}
+                    </li>`;
+
+                if (ev.lostMins > 0) {
+                    topIssues.push(ev);
+                    totalLostMins += ev.lostMins;
+                }
+            });
+            timelineHtml += '</ul>';
+
+            // Dynamic rendering of Top Issues (sorted by highest lost time)
+            topIssues.sort((a, b) => b.lostMins - a.lostMins);
+            let issuesHtml = topIssues.length > 0
+                ? '<ol class="list-decimal pl-5 space-y-2">'
+                : '<p class="text-gray-500">No major downtime issues reported.</p>';
+
+            topIssues.slice(0, 3).forEach(issue => {
+                issuesHtml += `
+                    <li>
+                        <strong>${issue.equip} - ${issue.tag.toUpperCase()}</strong>: Lost <span class="text-red-600 font-bold">${issue.lostMins} min</span>
+                        <br><span class="text-gray-600 text-xs">Details: ${issue.text}</span>
+                        <br><span class="text-gray-400 text-xs">Reported by: ${issue.author || 'Unknown'}</span>
+                    </li>`;
+            });
+            if (topIssues.length > 0) issuesHtml += '</ol>';
+
+            // Report template (aligned with PRD)
+            content.innerHTML = `
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-extrabold text-gray-900">Shift Handover Report</h1>
+                    <p class="text-gray-500 mt-1 font-mono">Report ID: ${reportId}</p>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 bg-gray-50 p-4 rounded-lg border border-gray-200 text-sm">
+                    <div><span class="block text-gray-500 text-xs uppercase">Line</span><span class="font-bold">Line 1</span></div>
+                    <div><span class="block text-gray-500 text-xs uppercase">Shift</span><span class="font-bold">Day (06:00-14:00)</span></div>
+                    <div><span class="block text-gray-500 text-xs uppercase">Outgoing Lead</span><span class="font-bold">Aziz AlYaseen</span></div>
+                    <div><span class="block text-gray-500 text-xs uppercase">Generated</span><span class="font-bold">${now}</span></div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold border-b-2 border-gray-800 pb-2 mb-4 text-gray-800">1. Shift KPIs</h3>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="bg-white p-3 border border-gray-200 rounded">
+                            <div class="text-xs text-gray-500">OEE (Overall)</div>
+                            <div class="text-xl font-bold">78.5%</div>
+                            <div class="text-xs text-gray-400 mt-1">A: 85% | P: 95% | Q: 97%</div>
+                        </div>
+                        <div class="bg-white p-3 border border-gray-200 rounded">
+                            <div class="text-xs text-gray-500">Throughput</div>
+                            <div class="text-xl font-bold">1,240 <span class="text-sm font-normal">units</span></div>
+                        </div>
+                        <div class="bg-white p-3 border border-gray-200 rounded">
+                            <div class="text-xs text-gray-500">Total Downtime</div>
+                            <div class="text-xl font-bold text-red-600">${totalLostMins} <span class="text-sm font-normal">min</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold border-b-2 border-gray-800 pb-2 mb-4 text-gray-800">2. Top Issues (Downtime Pareto)</h3>
+                    ${issuesHtml}
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold border-b-2 border-gray-800 pb-2 mb-4 text-gray-800">3. Master Timeline</h3>
+                    <div class="bg-gray-50 p-4 rounded border border-gray-200">
+                        ${timelineHtml}
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold border-b-2 border-gray-800 pb-2 mb-4 text-gray-800">4. Pending Actions</h3>
+                    <ul class="list-none space-y-2 bg-yellow-50 p-4 rounded border border-yellow-200">
+                        <li class="flex items-center"><input type="checkbox" disabled class="mr-3 h-4 w-4 text-blue-600"> <span class="flex-1">[EQ-PAK-07] Guide rail wear inspection required for night shift (Owner: Tech Lead)</span></li>
+                        <li class="flex items-center"><input type="checkbox" checked disabled class="mr-3 h-4 w-4 text-blue-600"> <span class="flex-1 text-gray-500 line-through">[EQ-FIL-02] Filter replacement and pressure test completed</span></li>
+                    </ul>
+                </div>
+            `;
+            document.getElementById('reportModal').classList.remove('hidden');
+        }
+
+        function closeReport() {
+            document.getElementById('reportModal').classList.add('hidden');
+        }
+
+        function signOff() {
+            alert("✅ Handover sign-off complete. The report is now locked and saved as an immutable version.");
+            closeReport();
+        }
+
+        // --- Random live event generator ---
+        const LIVE_EVENT_POOL = [
+            { equip: "EQ-PAK-07", author: "Auto-SCADA",       text: "[Machine Alarm] Film tension out of range (Code: TENS-04)",         type: "alarm", severity: "Medium",   lostMins: 0,  tag: "automation"  },
+            { equip: "EQ-FIL-02", author: "Auto-SCADA",       text: "[Machine Alarm] Fill level sensor timeout (Code: FILL-11)",         type: "alarm", severity: "High",     lostMins: 0,  tag: "automation"  },
+            { equip: "EQ-MIX-01", author: "Auto-SCADA",       text: "[System] Temperature within normal range — 72°C",                  type: "info",  severity: "Low",      lostMins: 0,  tag: "setup"       },
+            { equip: "EQ-PAK-07", author: "Auto-SCADA",       text: "[Machine Alarm] Feeder starwheel torque spike (Code: TRQ-07)",      type: "alarm", severity: "High",     lostMins: 5,  tag: "minor_stop"  },
+            { equip: "EQ-FIL-02", author: "Auto-SCADA",       text: "[System] Throughput rate: 98 units/min — nominal",                 type: "info",  severity: "Low",      lostMins: 0,  tag: "setup"       },
+            { equip: "EQ-MIX-01", author: "Auto-SCADA",       text: "[Machine Alarm] Viscosity threshold exceeded (Code: VIS-02)",      type: "alarm", severity: "Medium",   lostMins: 3,  tag: "quality"     },
+            { equip: "EQ-PAK-07", author: "Auto-SCADA",       text: "[System] Agitator RPM stable at 340",                              type: "info",  severity: "Low",      lostMins: 0,  tag: "setup"       },
+            { equip: "EQ-FIL-02", author: "Auto-SCADA",       text: "[Machine Alarm] Seal integrity check failed — batch hold",         type: "alarm", severity: "Critical", lostMins: 12, tag: "quality"     },
+            { equip: "EQ-PAK-07", author: "Auto-SCADA",       text: "[Machine Alarm] Conveyor belt speed deviation >5% (Code: CVY-03)", type: "alarm", severity: "Medium",   lostMins: 4,  tag: "minor_stop"  },
+            { equip: "EQ-PAK-07", author: "Paul Nguyen",      text: "[Operator Note] Adjusted film roll tension — back to spec.",       type: "note",  severity: "Low",      lostMins: 0,  tag: "maintenance" },
+            { equip: "EQ-FIL-02", author: "Paul Nguyen",      text: "[Operator Note] Cleaned fill nozzle #3 — blockage cleared.",       type: "note",  severity: "Medium",   lostMins: 2,  tag: "maintenance" },
+            { equip: "EQ-MIX-01", author: "Marcus Reid",      text: "[Operator Note] Added batch additive B-02 — mixing resumed.",      type: "note",  severity: "Low",      lostMins: 0,  tag: "maintenance" },
+            { equip: "EQ-PAK-07", author: "Marcus Reid",      text: "[Operator Note] E-stop investigated — false trigger. Reset done.", type: "note",  severity: "High",     lostMins: 6,  tag: "minor_stop"  },
+            { equip: "EQ-FIL-02", author: "Dana Kowalski",    text: "[Operator Note] Replaced worn seal on fill head #2.",              type: "note",  severity: "Medium",   lostMins: 5,  tag: "maintenance" },
+            { equip: "EQ-MIX-01", author: "Dana Kowalski",    text: "[Operator Note] Lubricated agitator shaft — vibration normal.",   type: "note",  severity: "Low",      lostMins: 0,  tag: "maintenance" },
+            { equip: "EQ-PAK-07", author: "Aziz AlYaseen", text: "[Operator Note] Changeover to SKU-447 complete. Line running.", type: "note",  severity: "Low",      lostMins: 8,  tag: "minor_stop"  },
+            { equip: "EQ-FIL-02", author: "Aziz AlYaseen", text: "[Operator Note] Pressure normalised after filter swap.",        type: "note",  severity: "Medium",   lostMins: 0,  tag: "maintenance" },
+            { equip: "EQ-MIX-01", author: "Paul Nguyen",      text: "[Operator Note] Temperature spike resolved — cooling valve opened.", type: "note", severity: "High",   lostMins: 4,  tag: "maintenance" },
+            { equip: "EQ-PAK-07", author: "Marcus Reid",      text: "[Operator Note] Ink ribbon replaced — print quality verified.",   type: "note",  severity: "Low",      lostMins: 0,  tag: "maintenance" },
+            { equip: "EQ-FIL-02", author: "Dana Kowalski",    text: "[Operator Note] Quality check passed — batch B-90214 cleared.",   type: "note",  severity: "Low",      lostMins: 0,  tag: "quality"     },
+        ];
+
+        function scheduleRandomEvent() {
+            const delayMs = (4 + Math.random() * 6) * 1000; // 4–10 seconds
+            setTimeout(() => {
+                const now = new Date();
+                const timeString = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+                const template = LIVE_EVENT_POOL[Math.floor(Math.random() * LIVE_EVENT_POOL.length)];
+                const newEv = { ...template, time: timeString };
+                events.push(newEv);
+                prependEventCard(newEv); // prepend only the new card — no full rebuild
+                scheduleRandomEvent(); // schedule next
+            }, delayMs);
+        }
+
+        // --- Intervals ---
+        setInterval(updateClock, 1000); // Clock & countdown update every second
+
+        setInterval(() => {             // Goal + refresh indicator update every 5 seconds
+            const increment = 0.3 + Math.random() * 0.9; // 0.3 ~ 1.2
+            dailyGoal = Math.min(dailyGoal + increment, 100);
+            renderGoal();
+            updateLastRefreshed();
+            // renderTimeline() is NOT called here — timeline only re-renders on actual new events
+        }, 5000);
+
+        // Initial render
+        updateClock();
+        renderGoal();
+        renderTimeline();
+        updateLastRefreshed();
+        scheduleRandomEvent(); // Start random live event stream
+    </script>
+</body>
+</html>

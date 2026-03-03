@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHIS - Shift Handover Intelligence System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --color-alarm:      #F59E0B;
+            --color-downtime:   #EF4444;
+            --color-speedloss:  #3B82F6;
+            --color-changeover: #10B981;
+            --sev-info:    #93C5FD;
+            --sev-low:     #60A5FA;
+            --sev-medium:  #F59E0B;
+            --sev-high:    #EF4444;
+            --sev-critical:#991B1B;
+            --bg-body:  #eef2f7;
+            --bg-card:  #ffffff;
+            --text-main: #1e293b;
+            --text-muted:#64748b;
+            --border:    #e8edf3;
+            --accent-oee:  #3b82f6;
+            --accent-avail:#10b981;
+            --accent-perf: #6366f1;
+            --accent-qual: #f59e0b;
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', 'Segoe UI', sans-serif; }
+        body { margin: 0; padding: 24px; background: var(--bg-body); color: var(--text-main); min-height: 100vh; }
+
+        /* ── Header ─────────────────────────────────── */
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #1a3a5c 100%);
+            color: white;
+            padding: 18px 26px;
+            border-radius: 16px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 10px 40px rgba(15,23,42,0.22);
+        }
+        .header-left h1 {
+            margin: 0;
+            font-size: 21px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+        }
+        .header-left .subtitle {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 3px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+        .shift-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.16);
+            padding: 9px 20px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            backdrop-filter: blur(8px);
+        }
+        .live-dot {
+            width: 8px; height: 8px;
+            background: #34d399;
+            border-radius: 50%;
+            flex-shrink: 0;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+        /* ── Grid & Cards ────────────────────────────── */
+        .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; margin-bottom: 22px; }
+        .card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.03);
+            transition: box-shadow 0.2s;
+        }
+        .card:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.10), 0 0 0 1px rgba(0,0,0,0.03); }
+        .card-title {
+            margin: 0 0 18px 0;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+        }
+
+        /* ── Widget Sizing ──────────────────────────── */
+        .widget-oee       { grid-column: span 6; }
+        .widget-throughput{ grid-column: span 6; }
+        .widget-oee-chart { grid-column: span 12; }
+        .widget-issues    { grid-column: span 6; }
+        .widget-timeline  { grid-column: span 6; }
+        .widget-notes     { grid-column: span 6; }
+        .widget-report    { grid-column: span 6; }
+
+        /* ── KPI Tiles ──────────────────────────────── */
+        .kpi-row { display: flex; gap: 12px; }
+        .kpi-tile {
+            flex: 1;
+            background: #f8fafc;
+            border-radius: 11px;
+            padding: 14px 12px 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-tile::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: var(--tile-color, #e2e8f0);
+        }
+        .kpi-tile.c-oee   { --tile-color: var(--accent-oee); }
+        .kpi-tile.c-avail { --tile-color: var(--accent-avail); }
+        .kpi-tile.c-perf  { --tile-color: var(--accent-perf); }
+        .kpi-tile.c-qual  { --tile-color: var(--accent-qual); }
+        .kpi-tile.c-good  { --tile-color: #10b981; }
+        .kpi-tile.c-scrap { --tile-color: #ef4444; }
+        .kpi-tile.c-rate  { --tile-color: #f59e0b; }
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.8px;
+            color: var(--tile-color, var(--text-main));
+            line-height: 1.1;
+        }
+        .kpi-label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 5px;
+        }
+        .kpi-bar { height: 3px; background: #e8edf3; border-radius: 2px; margin-top: 10px; overflow: hidden; }
+        .kpi-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            background: var(--tile-color, #e2e8f0);
+            width: 0%;
+            transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* ── Chart card title ───────────────────────── */
+        .chart-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .live-badge {
+            display: flex; align-items: center; gap: 5px;
+            font-size: 11px; font-weight: 600;
+            color: #10b981;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+        .live-badge::before {
+            content: '';
+            width: 6px; height: 6px;
+            background: #10b981;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        /* ── Issues ─────────────────────────────────── */
+        .issue-item { display: flex; align-items: flex-start; gap: 12px; }
+        .issue-rank {
+            width: 28px; height: 28px;
+            background: #fef2f2;
+            color: #ef4444;
+            border-radius: 7px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 800;
+            flex-shrink: 0;
+        }
+        .issue-body { flex: 1; }
+        .issue-title { font-size: 13px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; }
+        .issue-meta  { display: flex; gap: 14px; font-size: 11px; }
+        .issue-loss  { color: #ef4444; font-weight: 700; }
+        .issue-cause { color: var(--text-muted); }
+
+        /* ── Timeline ───────────────────────────────── */
+        .timeline-entry { position: relative; }
+        .timeline-connector {
+            position: absolute;
+            left: 42px;
+            top: 28px;
+            bottom: -10px;
+            width: 1px;
+            background: var(--border);
+        }
+        li:last-child .timeline-connector { display: none; }
+        .event-item { display: flex; align-items: flex-start; gap: 10px; }
+        .event-time {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            width: 40px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+        .event-indicator {
+            width: 11px; height: 11px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 2px;
+            box-shadow: 0 0 0 3px white, 0 0 0 4px currentColor;
+        }
+        .event-content { flex: 1; }
+        .event-title {
+            font-weight: 600;
+            font-size: 13px;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .event-desc { font-size: 12px; color: var(--text-muted); }
+        .event-tags { font-size: 11px; margin-top: 4px; color: #3b82f6; font-weight: 500; }
+        .event-tag {
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        /* ── Forms & Buttons ────────────────────────── */
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 12px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            color: var(--text-main);
+            background: #f8fafc;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+            background: white;
+        }
+        button {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 11px 16px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            width: 100%;
+            transition: all 0.15s;
+            letter-spacing: 0.2px;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+        }
+        button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(37,99,235,0.35); }
+        button:active { transform: none; box-shadow: none; }
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #475569;
+            box-shadow: none;
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { background: #e2e8f0; box-shadow: none; transform: none; }
+
+        /* ── Report ─────────────────────────────────── */
+        pre {
+            background: #1e293b;
+            color: #cbd5e1;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            border: none;
+        }
+
+        @media (max-width: 996px) { .grid { display: flex; flex-direction: column; } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <h1>SHIS Dashboard</h1>
+            <div class="subtitle">Shift Handover Intelligence System</div>
+        </div>
+        <div class="shift-info" id="shift-label">
+            <span class="live-dot"></span>
+            Line L1 &nbsp;·&nbsp; Shift N2 &nbsp;·&nbsp; 2026-02-20
+        </div>
+    </header>
+
+    <div class="grid">
+        <!-- OEE & Components -->
+        <div class="card widget-oee">
+            <h2 class="card-title">OEE &amp; Components</h2>
+            <div class="kpi-row">
+                <div class="kpi-tile c-oee">
+                    <div class="kpi-value" id="kpi-oee">--%</div>
+                    <div class="kpi-label">OEE</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-oee"></div></div>
+                </div>
+                <div class="kpi-tile c-avail">
+                    <div class="kpi-value" id="kpi-avail">--%</div>
+                    <div class="kpi-label">Availability</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-avail"></div></div>
+                </div>
+                <div class="kpi-tile c-perf">
+                    <div class="kpi-value" id="kpi-perf">--%</div>
+                    <div class="kpi-label">Performance</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-perf"></div></div>
+                </div>
+                <div class="kpi-tile c-qual">
+                    <div class="kpi-value" id="kpi-qual">--%</div>
+                    <div class="kpi-label">Quality</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-qual"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Throughput & Scrap -->
+        <div class="card widget-throughput">
+            <h2 class="card-title">Throughput &amp; Scrap</h2>
+            <div class="kpi-row">
+                <div class="kpi-tile c-good">
+                    <div class="kpi-value" id="kpi-throughput">--</div>
+                    <div class="kpi-label">Good Units</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-throughput"></div></div>
+                </div>
+                <div class="kpi-tile c-scrap">
+                    <div class="kpi-value" id="kpi-scrap">--</div>
+                    <div class="kpi-label">Scrap Units</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-scrap" style="width:100%"></div></div>
+                </div>
+                <div class="kpi-tile c-rate">
+                    <div class="kpi-value" id="kpi-scraprate">--%</div>
+                    <div class="kpi-label">Scrap Rate</div>
+                    <div class="kpi-bar"><div class="kpi-bar-fill" id="bar-rate"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- OEE Trend Chart -->
+        <div class="card widget-oee-chart">
+            <h2 class="card-title chart-title-row">
+                OEE Trend — Current Shift (Ongoing)
+                <span class="live-badge" id="oee-chart-live">Live</span>
+            </h2>
+            <canvas id="oeeChart" height="75"></canvas>
+        </div>
+
+        <!-- Top Issues -->
+        <div class="card widget-issues">
+            <h2 class="card-title">Top 3 Issues</h2>
+            <ul id="issues-list"></ul>
+        </div>
+
+        <!-- Event Timeline -->
+        <div class="card widget-timeline">
+            <h2 class="card-title">Event Timeline &amp; Notes</h2>
+            <ul id="timeline-list"></ul>
+        </div>
+
+        <!-- Capture Note -->
+        <div class="card widget-notes">
+            <h2 class="card-title">Capture Note</h2>
+            <form id="note-form">
+                <select id="note-equip" required>
+                    <option value="">Select Equipment...</option>
+                    <option value="EQ-PACK-01">EQ-PACK-01 (Packer)</option>
+                    <option value="EQ-FILL-03">EQ-FILL-03 (Filler)</option>
+                    <option value="EQ-LABL-02">EQ-LABL-02 (Labeler)</option>
+                </select>
+                <textarea id="note-text" rows="3" placeholder="Describe issue, action taken, etc." required></textarea>
+                <input type="text" id="note-tags" placeholder="Tags (comma separated, e.g. minorstop, maintenance)">
+                <select id="note-priority">
+                    <option value="low">Low Priority</option>
+                    <option value="medium" selected>Medium Priority</option>
+                    <option value="high">High Priority</option>
+                </select>
+                <button type="submit">Add Note / Attachment</button>
+            </form>
+        </div>
+
+        <!-- Handover Report -->
+        <div class="card widget-report">
+            <h2 class="card-title">Handover Report</h2>
+            <button class="btn-secondary" id="btn-generate" style="margin-bottom:12px;">Generate End-of-Shift Report</button>
+            <div id="report-output" style="display:none;">
+                <pre id="report-markdown"></pre>
+                <button id="btn-signoff" style="margin-top:10px;">Sign-Off Report (Immutable)</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // ----------------------------------------------------
+    // 1. Data Models (Fixtures from PRD section 7)
+    // ----------------------------------------------------
+    const shiftData = {
+        oeepct: 71.2, availabilitypct: 83.4, performancepct: 86.1, qualitypct: 98.7,
+        throughputunits: 12450, scrapunits: 155, scrapratepct: 1.24,
+        topissues: [
+            { title: "Packer film jam", lostminutes: 32, rootcause: "Guide rails misaligned" },
+            { title: "Filler starwheel stop", lostminutes: 21, rootcause: "Sensor fault" },
+            { title: "Labeler misprint", lostminutes: 15, rootcause: "Ink ribbon wear" }
+        ]
+    };
+
+    let eventsAndNotes = [
+        { type: 'event', id: "e1", equipmentid: "EQ-PACK-01", tsstart: "2026-02-20T06:15:00Z", tsend: "2026-02-20T06:28:00Z", eventtype: "downtime", severity: "medium", causecode: "JAM" },
+        { type: 'note',  id: "n1", authorid: "u123", equipmentid: "EQ-PACK-01", tsstart: "2026-02-20T06:16:00Z", tsend: "2026-02-20T06:25:00Z", text: "Cleared film jam; adjusted guide rails.", tags: ["maintenance", "minorstop", "throughput"], priority: "medium", correlatedeventid: "e1" },
+        { type: 'event', id: "e2", equipmentid: "EQ-FILL-03", tsstart: "2026-02-20T07:40:00Z", tsend: "2026-02-20T07:52:00Z", eventtype: "downtime", severity: "high", causecode: "SENSOR" },
+        { type: 'event', id: "e3", equipmentid: "EQ-LABL-02", tsstart: "2026-02-20T08:10:00Z", tsend: "2026-02-20T08:14:00Z", eventtype: "alarm", severity: "low", value: "Ribbon low" }
+    ];
+
+    const prdColors = {
+        event: { alarm: "#F59E0B", downtime: "#EF4444", speedloss: "#3B82F6", changeover: "#10B981", note: "#64748b" }
+    };
+
+    // ----------------------------------------------------
+    // 2. Render Functions
+    // ----------------------------------------------------
+    function initDashboard() {
+        // Render KPIs
+        document.getElementById('kpi-oee').innerText       = `${shiftData.oeepct}%`;
+        document.getElementById('kpi-avail').innerText     = `${shiftData.availabilitypct}%`;
+        document.getElementById('kpi-perf').innerText      = `${shiftData.performancepct}%`;
+        document.getElementById('kpi-qual').innerText      = `${shiftData.qualitypct}%`;
+        document.getElementById('kpi-throughput').innerText = shiftData.throughputunits.toLocaleString();
+        document.getElementById('kpi-scrap').innerText     = shiftData.scrapunits;
+        document.getElementById('kpi-scraprate').innerText  = `${shiftData.scrapratepct}%`;
+
+        // Animate progress bars (small delay so CSS transition fires)
+        setTimeout(() => {
+            document.getElementById('bar-oee').style.width   = shiftData.oeepct + '%';
+            document.getElementById('bar-avail').style.width = shiftData.availabilitypct + '%';
+            document.getElementById('bar-perf').style.width  = shiftData.performancepct + '%';
+            document.getElementById('bar-qual').style.width  = shiftData.qualitypct + '%';
+            document.getElementById('bar-throughput').style.width = '85%'; // relative to target
+            document.getElementById('bar-rate').style.width  = (shiftData.scrapratepct * 10) + '%';
+        }, 100);
+
+        // Render Top Issues
+        const issuesHtml = shiftData.topissues.map((issue, idx) => `
+            <li>
+                <div class="issue-item">
+                    <div class="issue-rank">${idx + 1}</div>
+                    <div class="issue-body">
+                        <div class="issue-title">${issue.title}</div>
+                        <div class="issue-meta">
+                            <span class="issue-loss">&#8722;${issue.lostminutes} min lost</span>
+                            <span class="issue-cause">Root cause: ${issue.rootcause}</span>
+                        </div>
+                    </div>
+                </div>
+            </li>
+        `).join('');
+        document.getElementById('issues-list').innerHTML = issuesHtml;
+
+        renderTimeline();
+    }
+
+    function renderTimeline() {
+        eventsAndNotes.sort((a, b) => new Date(a.tsstart) - new Date(b.tsstart));
+
+        const formatTime = (isoString) => {
+            const d = new Date(isoString);
+            return d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        };
+
+        const timelineHtml = eventsAndNotes.map(item => {
+            const isNote = item.type === 'note';
+            const color  = isNote ? prdColors.event.note : prdColors.event[item.eventtype];
+            const title  = isNote ? `Note by ${item.authorid}` : `${item.eventtype.toUpperCase()} — ${item.causecode || item.value}`;
+            const desc   = isNote ? item.text : `${item.equipmentid} &nbsp;·&nbsp; Severity: ${item.severity}`;
+            const badge  = isNote
+                ? `<span class="event-tag" style="background:${color}">Note</span>`
+                : `<span class="event-tag" style="background:${color}">${item.eventtype}</span>`;
+            const tags   = isNote && item.tags.length
+                ? `<div class="event-tags">&#35; ${item.tags.join(' &nbsp;·&nbsp; &#35;')}</div>` : '';
+
+            return `
+            <li class="timeline-entry">
+                <div class="timeline-connector"></div>
+                <div class="event-item">
+                    <div class="event-time">${formatTime(item.tsstart)}</div>
+                    <div class="event-indicator" style="background-color:${color};color:${color}"></div>
+                    <div class="event-content">
+                        <div class="event-title">${title} ${badge}</div>
+                        <div class="event-desc">${desc}</div>
+                        ${tags}
+                    </div>
+                </div>
+            </li>`;
+        }).join('');
+
+        document.getElementById('timeline-list').innerHTML = timelineHtml;
+    }
+
+    // ----------------------------------------------------
+    // 3. Event Listeners & Actions
+    // ----------------------------------------------------
+    document.getElementById('note-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const equip    = document.getElementById('note-equip').value;
+        const text     = document.getElementById('note-text').value;
+        const tags     = document.getElementById('note-tags').value.split(',').map(t => t.trim()).filter(t => t);
+        const priority = document.getElementById('note-priority').value;
+
+        const newNote = {
+            type: 'note', id: `n${Date.now()}`, authorid: "Current User",
+            equipmentid: equip, tsstart: new Date().toISOString(),
+            text, tags, priority
+        };
+        eventsAndNotes.push(newNote);
+        renderTimeline();
+        this.reset();
+        alert("Note captured and correlated successfully.");
+    });
+
+    document.getElementById('btn-generate').addEventListener('click', function() {
+        const now = new Date();
+        const timelineText = eventsAndNotes.map(item => {
+            const time = new Date(item.tsstart).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            if (item.type === 'note') return `- [${time}] Note (${item.equipmentid}): ${item.text}`;
+            return `- [${time}] ${item.eventtype.toUpperCase()} (${item.equipmentid}): ${item.causecode || item.value} [Sev: ${item.severity}]`;
+        }).join('\n');
+
+        const template = `# Shift Handover Report — Line L1, Shift N2 (06:00–14:00)
+Outgoing Lead: Aziz AlYaseen — Incoming Lead: [Pending]
+Report ID: REP-${Date.now()} — Generated: ${now.toISOString()}
+
+## KPIs
+- OEE: ${shiftData.oeepct}% (A: ${shiftData.availabilitypct}%, P: ${shiftData.performancepct}%, Q: ${shiftData.qualitypct}%)
+- Throughput: ${shiftData.throughputunits} — Scrap: ${shiftData.scrapunits} (${shiftData.scrapratepct}%)
+
+## Top 3 Issues
+1. ${shiftData.topissues[0].title} — Lost: ${shiftData.topissues[0].lostminutes} min — Root Cause: ${shiftData.topissues[0].rootcause}
+2. ${shiftData.topissues[1].title} — Lost: ${shiftData.topissues[1].lostminutes} min — Root Cause: ${shiftData.topissues[1].rootcause}
+3. ${shiftData.topissues[2].title} — Lost: ${shiftData.topissues[2].lostminutes} min — Root Cause: ${shiftData.topissues[2].rootcause}
+
+## Timeline (Events & Notes)
+${timelineText}
+
+## Quality Summary
+- FPY: 98.7%
+- Defects by type: Print (40%), Seal (35%), Fill Level (25%)
+
+## Sign-Off
+- Outgoing: Aziz AlYaseen — [Pending Signature]
+- Incoming: [Pending Signature]`;
+
+        document.getElementById('report-markdown').innerText = template;
+        document.getElementById('report-output').style.display = 'block';
+    });
+
+    document.getElementById('btn-signoff').addEventListener('click', function() {
+        const currentText = document.getElementById('report-markdown').innerText;
+        const now = new Date().toISOString();
+        const updatedText = currentText.replace(
+            '- Outgoing: Aziz AlYaseen — [Pending Signature]',
+            `- Outgoing: Aziz AlYaseen — ${now} (SIGNED)`
+        );
+        document.getElementById('report-markdown').innerText = updatedText;
+        this.innerText = "Report Locked & Immutable";
+        this.disabled = true;
+        this.style.background = "#475569";
+    });
+
+    // ----------------------------------------------------
+    // 4. OEE Trend Chart (Ongoing)
+    // ----------------------------------------------------
+    const oeeHistory = {
+        labels:       ['06:00','06:30','07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30'],
+        oee:          [  68.1,   64.8,   72.3,   70.1,   66.9,   71.4,   73.0,   70.8,   72.2,   71.9,   73.1,   70.5,   72.8,   71.6,   70.9,   71.2],
+        availability: [  88.0,   81.5,   90.1,   88.4,   80.2,   85.3,   87.0,   84.1,   86.5,   85.0,   87.8,   83.9,   86.2,   84.7,   83.1,   83.4],
+        performance:  [  78.2,   80.4,   81.5,   80.9,   84.7,   84.2,   85.1,   84.8,   84.9,   85.5,   84.3,   85.0,   85.7,   85.9,   86.0,   86.1],
+        quality:      [  98.8,   98.5,   99.2,   99.1,   98.7,   99.0,   98.9,   98.8,   99.1,   98.9,   99.3,   98.6,   99.0,   98.8,   98.7,   98.7]
+    };
+
+    let oeeChart;
+    function initOEEChart() {
+        const ctx = document.getElementById('oeeChart').getContext('2d');
+
+        // Gradient fill for OEE line
+        const grad = ctx.createLinearGradient(0, 0, 0, 220);
+        grad.addColorStop(0, 'rgba(59,130,246,0.18)');
+        grad.addColorStop(1, 'rgba(59,130,246,0)');
+
+        oeeChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [...oeeHistory.labels],
+                datasets: [
+                    {
+                        label: 'OEE',
+                        data: [...oeeHistory.oee],
+                        borderColor: '#3b82f6',
+                        backgroundColor: grad,
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#3b82f6',
+                        tension: 0.4,
+                        fill: true,
+                        order: 1
+                    },
+                    {
+                        label: 'Availability',
+                        data: [...oeeHistory.availability],
+                        borderColor: '#10b981',
+                        backgroundColor: 'transparent',
+                        borderWidth: 1.8,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                        tension: 0.4,
+                        borderDash: [6, 3],
+                        order: 2
+                    },
+                    {
+                        label: 'Performance',
+                        data: [...oeeHistory.performance],
+                        borderColor: '#6366f1',
+                        backgroundColor: 'transparent',
+                        borderWidth: 1.8,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                        tension: 0.4,
+                        borderDash: [6, 3],
+                        order: 3
+                    },
+                    {
+                        label: 'Quality',
+                        data: [...oeeHistory.quality],
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'transparent',
+                        borderWidth: 1.8,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                        tension: 0.4,
+                        borderDash: [6, 3],
+                        order: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyleWidth: 12,
+                            font: { size: 11, weight: '600', family: 'Inter' },
+                            color: '#64748b',
+                            padding: 18
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1e293b',
+                        titleColor: '#94a3b8',
+                        bodyColor: '#e2e8f0',
+                        padding: 12,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`
+                        }
+                    },
+                    // OEE target reference line via annotation-like dataset approach
+                },
+                scales: {
+                    y: {
+                        min: 58,
+                        max: 102,
+                        ticks: {
+                            callback: v => v + '%',
+                            font: { size: 11, family: 'Inter' },
+                            color: '#94a3b8'
+                        },
+                        grid: { color: '#f1f5f9', lineWidth: 1 },
+                        border: { dash: [4, 4], display: false }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            font: { size: 11, family: 'Inter' },
+                            color: '#94a3b8'
+                        },
+                        border: { display: false }
+                    }
+                },
+                animation: { duration: 500, easing: 'easeInOutQuart' }
+            }
+        });
+    }
+
+    // Live simulation: append a new data point every 30 s
+    function appendLivePoint() {
+        const last = oeeChart.data.labels[oeeChart.data.labels.length - 1];
+        const [h, m] = last.split(':').map(Number);
+        const nextMin = m + 30 >= 60 ? 0 : m + 30;
+        const nextHr  = m + 30 >= 60 ? h + 1 : h;
+        const nextLabel = `${String(nextHr).padStart(2,'0')}:${String(nextMin).padStart(2,'0')}`;
+
+        if (nextHr > 14) return;
+
+        const rand  = (base, spread) => parseFloat((base + (Math.random() - 0.5) * spread).toFixed(1));
+        const avail = rand(83.4, 4);
+        const perf  = rand(86.1, 3);
+        const qual  = rand(98.7, 1);
+        const oee   = parseFloat((avail * perf * qual / 10000).toFixed(1));
+
+        oeeChart.data.labels.push(nextLabel);
+        oeeChart.data.datasets[0].data.push(oee);
+        oeeChart.data.datasets[1].data.push(avail);
+        oeeChart.data.datasets[2].data.push(perf);
+        oeeChart.data.datasets[3].data.push(qual);
+
+        if (oeeChart.data.labels.length > 24) {
+            oeeChart.data.labels.shift();
+            oeeChart.data.datasets.forEach(ds => ds.data.shift());
+        }
+        oeeChart.update();
+    }
+
+    // Initialize the app
+    window.onload = function() {
+        initDashboard();
+        initOEEChart();
+        setInterval(appendLivePoint, 30000);
+    };
+</script>
+</body>
+</html>
